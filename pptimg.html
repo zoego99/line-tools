@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<meta name="theme-color" content="#2A3F6F"/>
+<title>簡報主角組圖工具｜Prompt 生成 + 切圖</title>
+<link rel="icon" href="./logo2.ico" type="image/x-icon">
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<!-- NAV 左側與色票沿用 LINE 工具共用樣式 -->
+<link rel="stylesheet" href="./line.css"/>
+<style>
+/* ══════════ 本頁專用樣式（色票沿用 line.css） ══════════ */
+:root{
+  --navy:var(--primary);--navy2:#3B5998;--accent:#E8743B;--red:#a9142d;
+  --card:#fff;--line:#DDE2EC;
+  --rad:14px;--sh:0 2px 10px rgba(42,63,111,.08);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.6}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--navy)}
+
+/* ── 覆寫 line.css：line.css 為固定高度工作區，本頁需可捲動，並避免共用 class 互相影響 ── */
+html,body{height:auto}
+body{overflow:auto}
+label{display:block;margin:0;font-size:inherit;font-weight:inherit;color:inherit}
+.col{border-right:0;overflow:visible}
+.btn{font-size:13px;box-shadow:none}
+.btn:hover{transform:none;box-shadow:none;background:#fff}
+.btn.primary:hover{background:#d4652f}
+.btn.navy:hover{background:#1e2f54}
+.segbtn{font-size:13px;color:var(--text);transition:none}
+.input,.textarea{font-size:14px;box-shadow:none}
+.style-card{border-radius:12px;overflow:visible}
+.style-card:hover{transform:none;box-shadow:none}
+.notice{color:var(--text)}
+
+/* ── NAV 右側：分頁按鈕（本頁專用） ── */
+.tabs{display:flex;gap:4px;background:var(--primary-bg);padding:4px;border-radius:999px}
+.tabs button{border:0;background:transparent;color:var(--primary);padding:6px 16px;border-radius:999px;cursor:pointer;font-weight:700;font-size:13px;white-space:nowrap}
+.tabs button.on{background:var(--primary);color:#fff}
+
+/* ── 版面（topbar 固定 80px） ── */
+main{max-width:1280px;margin:0 auto;padding:98px 18px 18px}
+.page{display:none}.page.on{display:block}
+.grid2{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px;align-items:start}
+.col{display:flex;flex-direction:column;gap:14px}
+.sticky{position:sticky;top:98px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:16px;box-shadow:var(--sh)}
+.card-title{font-weight:900;color:var(--navy);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.card-title .num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--navy);color:#fff;font-size:12px}
+.hint{font-size:12px;color:var(--muted)}
+.lbl{display:block;font-size:13px;font-weight:700;margin:10px 0 4px}
+.input,.textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;outline:none}
+.input:focus,.textarea:focus{border-color:var(--navy2);box-shadow:0 0 0 3px rgba(59,89,152,.12)}
+.textarea{resize:vertical}
+.mono{font-family:ui-monospace,Consolas,"Noto Sans TC",monospace;font-size:13px;line-height:1.7}
+.chk{display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer}
+.chk input{width:17px;height:17px;accent-color:var(--navy)}
+
+/* ── 分段按鈕 ── */
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.segbtn{flex:1 1 auto;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;cursor:pointer;font-weight:500;text-align:center}
+.segbtn small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+.segbtn.is-on{background:var(--navy);border-color:var(--navy);color:#fff}
+.segbtn.is-on small{color:rgba(255,255,255,.75)}
+
+/* ── 一般按鈕 ── */
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{border-color:var(--navy2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.navy{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.block{width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ── 畫風卡片 ── */
+.styles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.style-card{position:relative;border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px;text-align:left;cursor:pointer;display:flex;gap:10px;align-items:center}
+.style-card.is-on{border-color:var(--accent);background:#FFF6F0}
+.style-thumb{flex:0 0 64px;height:64px;border-radius:10px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;position:relative}
+/* 有範例圖時：白底完整顯示，蓋住下方色票 */
+.style-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.style-name{font-weight:900;font-size:13px}
+.style-desc{font-size:11.5px;color:var(--muted);line-height:1.45}
+.style-tag{display:inline-block;margin-top:3px;font-size:10.5px;background:#EEF2FA;color:var(--navy);padding:1px 7px;border-radius:999px}
+.styles.disabled{opacity:.35;pointer-events:none}
+
+/* ── 動作清單 ── */
+.acts{display:flex;flex-direction:column;gap:6px}
+.act{display:grid;grid-template-columns:26px 82px 1fr;gap:6px;align-items:center}
+.act .no{width:24px;height:24px;border-radius:50%;background:#EEF2FA;color:var(--navy);display:grid;place-items:center;font-weight:900;font-size:12px}
+.act .input{padding:7px 9px}
+
+/* ── 輸出 Prompt ── */
+.out-ta{min-height:460px}
+.flow{counter-reset:f;list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.flow li{counter-increment:f;display:flex;gap:8px;font-size:13px}
+.flow li::before{content:counter(f);flex:0 0 20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center;margin-top:1px}
+
+/* ── 切圖 ── */
+.upload{position:relative;border:2px dashed #B9C3D8;border-radius:12px;background:#F8FAFD;min-height:130px;display:grid;place-items:center;text-align:center;padding:14px;cursor:pointer}
+.upload.drag{border-color:var(--accent);background:#FFF6F0}
+.upload .ico{font-size:30px}
+.upload input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.cv-wrap{background:repeating-conic-gradient(#e9edf3 0 25%,#fff 0 50%) 0 0/18px 18px;border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;justify-content:center;overflow:hidden}
+#dispCv{touch-action:none;display:block;max-width:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{font-size:12px;background:#EEF2FA;color:var(--navy);padding:2px 10px;border-radius:999px}
+.swatch{width:26px;height:26px;border-radius:8px;border:1px solid var(--line);flex:0 0 26px}
+.range-row{display:grid;grid-template-columns:72px 1fr 34px;gap:8px;align-items:center;margin-top:8px;font-size:13px}
+.range-row input{accent-color:var(--navy)}
+.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.res{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.res-img{aspect-ratio:3/4;display:grid;place-items:center;padding:6px}
+.res-img canvas{max-width:100%;max-height:100%;width:auto;height:auto}
+.v-checker .res-img{background:repeating-conic-gradient(#e9edf3 0 25%,#fff 0 50%) 0 0/14px 14px}
+.v-white .res-img{background:#fff}
+.v-dark .res-img{background:#1E2A44}
+.res-ft{padding:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:5px}
+.res-name{display:flex;align-items:center;gap:3px;font-size:13px}
+.res-name b{color:var(--navy)}
+.res-name input{flex:1;min-width:0;border:1px solid var(--line);border-radius:7px;padding:4px 6px}
+.res-meta{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted)}
+.res-meta button{border:0;background:#EEF2FA;color:var(--navy);border-radius:7px;padding:3px 8px;cursor:pointer;font-weight:700}
+.empty{color:var(--muted);text-align:center;padding:26px 10px;font-size:13px}
+.notice{background:#FFF8E6;border:1px solid #F4D38B;border-radius:10px;padding:8px 11px;font-size:12.5px}
+.ok{background:#EAF7EF;border-color:#9AD3B0}
+
+/* ── 提示 ── */
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--navy);color:#fff;padding:9px 18px;border-radius:999px;opacity:0;transition:.25s;z-index:50;pointer-events:none;font-size:13px}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.loading{position:fixed;inset:0;background:rgba(255,255,255,.6);display:none;place-items:center;z-index:60;font-weight:900;color:var(--navy)}
+.loading.show{display:grid}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:24px 0 10px}
+
+/* ── 手機 ── */
+@media (max-width:860px){
+  main{padding:92px 12px 12px}
+  .grid2{grid-template-columns:1fr}
+  .sticky{position:static}
+  .out-ta{min-height:320px}
+  .nav-sub{display:none}
+  .tabs button{padding:6px 10px}
+}
+@media (max-width:1100px){.topbar-divider,.topbar-sub{display:none}}
+@media (max-width:420px){.styles{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR：左側樣式來自 line.css，右側分頁樣式在本檔 -->
+<header class="topbar">
+  <a class="nav-brand" href="./pptimg.html">
+    <div class="nav-logo"><img src="./logo.svg" alt="" class="logo"/></div>
+    <div class="nav-text">
+      <span class="nav-title">簡報主角組圖工具<span class="topbar-step" id="stepTag">步驟 1</span></span>
+      <span class="nav-sub">心怡｜zoego99@gmail.com</span>
+    </div>
+  </a>
+  <div class="topbar-divider"></div>
+  <span class="topbar-sub" id="topSub"></span>
+  <div class="topbar-right">
+    <nav class="tabs" id="tabs">
+      <button type="button" data-tab="0" class="on">① 產生 Prompt</button>
+      <button type="button" data-tab="1">② 切圖下載</button>
+    </nav>
+    <a class="nav-link" href="https://zoego99.github.io/vizgo/index2.html" target="_blank">資訊圖 Prompt 生成器 ↗</a>
+  </div>
+</header>
+
+<main>
+<!-- ═══════════════ ① 產生 Prompt ═══════════════ -->
+<section class="page on" data-page="0">
+  <div class="grid2">
+    <div class="col">
+
+      <div class="card">
+        <div class="card-title"><span class="num">1</span>生圖工具</div>
+        <div class="seg" id="toolSeg">
+          <button class="segbtn is-on" data-v="gpt" type="button">ChatGPT<small>透明背景（推薦）</small></button>
+          <button class="segbtn" data-v="ge" type="button">Gemini<small>綠幕背景，切圖時自動去背</small></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="num">2</span>角色來源</div>
+        <div class="seg" id="srcSeg">
+          <button class="segbtn is-on" data-v="text" type="button">文字描述角色<small>沒有提供圖片</small></button>
+          <button class="segbtn" data-v="ref" type="button">提供參考圖<small>生圖時一併上傳圖片</small></button>
+        </div>
+        <div id="refBox" hidden>
+          <div class="notice" style="margin-top:10px">請在 ChatGPT／Gemini 對話框<b>先上傳角色參考圖</b>，再貼上 Prompt。</div>
+          <label class="chk"><input type="checkbox" id="keepStyle"/>畫風沿用參考圖（不轉換成下方畫風）</label>
+        </div>
+        <label class="lbl" for="role">角色身分</label>
+        <input id="role" class="input" placeholder="例：親切的地政事務所承辦人"/>
+        <label class="lbl" for="look" id="lookLbl">外觀描述（髮型、服裝、配件）</label>
+        <input id="look" class="input" placeholder="例：短髮、戴細框眼鏡、穿白襯衫與深藍色背心、掛識別證"/>
+        <div class="hint" id="srcHint" style="margin-top:6px"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="num">3</span>畫風選擇</div>
+        <div class="styles" id="styleGrid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="num">4</span>版面與細節</div>
+        <div class="seg" id="layoutSeg"></div>
+        <label class="lbl">構圖</label>
+        <div class="seg" id="frameSeg">
+          <button class="segbtn is-on" data-v="full" type="button">全身</button>
+          <button class="segbtn" data-v="half" type="button">半身（胸部以上）</button>
+        </div>
+        <label class="lbl" for="color">主色調（選填，與簡報配色一致）</label>
+        <input id="color" class="input" placeholder="例：深藍＋橘色點綴"/>
+        <label class="chk"><input type="checkbox" id="outline" checked/>角色外圍加細白邊（深色投影片也清楚）</label>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="num">5</span>表情與動作
+          <button class="btn" id="btnActReset" type="button" style="margin-left:auto;padding:4px 10px;font-size:12px">↺ 預設</button>
+        </div>
+        <div class="acts" id="acts"></div>
+        <div class="hint" style="margin-top:6px">左欄「名稱」會成為切圖後的檔名，例如 <b>1-開場.png</b>。</div>
+      </div>
+    </div>
+
+    <div class="col sticky">
+      <div class="card">
+        <div class="card-title">生成的 Prompt
+          <span class="hint" id="charCount" style="margin-left:auto;font-weight:400"></span>
+        </div>
+        <textarea id="outPrompt" class="textarea mono out-ta"></textarea>
+        <div class="hint" style="margin:4px 0 10px">左側條件改變時會自動更新（會覆蓋手動修改）。</div>
+        <div class="row">
+          <button class="btn primary" id="btnCopy" type="button" style="flex:1">📋 複製 Prompt</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">使用流程</div>
+        <ol class="flow" id="flow"></ol>
+        <button class="btn navy block" type="button" data-goto="1" style="margin-top:12px">下一步：② 切圖下載 ›</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ ② 切圖下載 ═══════════════ -->
+<section class="page" data-page="1">
+  <div class="grid2">
+    <div class="col">
+      <div class="card">
+        <div class="card-title"><span class="num">1</span>上傳組圖</div>
+        <label class="upload" id="upZone">
+          <div id="upEmpty"><div class="ico">🖼</div><div><b>點這裡選擇圖片</b></div><div class="hint">也可拖曳檔案，或在電腦上直接 Ctrl＋V 貼上</div></div>
+          <input id="fileIn" type="file" accept="image/*" aria-label="選擇組圖"/>
+        </label>
+        <label class="lbl">格數（與 ① 同步）</label>
+        <div class="seg" id="layoutSeg2"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="num">2</span>格線對位
+          <button class="btn" id="btnAuto" type="button" style="margin-left:auto;padding:4px 10px;font-size:12px">✨ 自動對位</button>
+          <button class="btn" id="btnReset" type="button" style="padding:4px 10px;font-size:12px">↩ 平均分割</button>
+        </div>
+        <div class="seg" id="modeSeg" style="margin-bottom:8px">
+          <button class="segbtn is-on" data-v="global" type="button">⇔ 整欄整列</button>
+          <button class="segbtn" data-v="cell" type="button">✏ 單格微調</button>
+        </div>
+        <div class="hint" id="modeHint" style="margin-bottom:8px"></div>
+        <div class="cv-wrap" id="cvWrap"><canvas id="dispCv"></canvas><div class="empty" id="cvEmpty">尚未上傳圖片</div></div>
+        <div class="chips"><span class="chip" id="imgInfo">—</span><span class="chip" id="bgInfo">—</span></div>
+      </div>
+
+      <div class="card" id="bgCard" hidden>
+        <div class="card-title"><span class="num">3</span>去除背景（非透明圖）</div>
+        <label class="chk" style="margin-top:0"><input type="checkbox" id="bgOn" checked/>自動去除純色背景</label>
+        <div id="bgOpts">
+          <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+            <span class="swatch" id="bgSwatch"></span><span class="hint" id="bgTxt" style="flex:1"></span>
+            <button class="btn" id="btnDetect" type="button" style="padding:5px 10px;font-size:12px">🔍 重新偵測</button>
+          </div>
+          <div class="range-row"><span>去背強度</span><input id="thr" type="range" min="10" max="120" value="55"/><output id="thrV">55</output></div>
+          <label class="chk"><input type="checkbox" id="spill" checked/>消除綠光／藍光殘影</label>
+          <label class="chk"><input type="checkbox" id="hollow"/>挖空內部背景（手臂與身體間空隙）</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="col sticky">
+      <div class="card">
+        <div class="card-title"><span class="num">4</span>結果預覽
+          <div class="seg" id="viewSeg" style="margin-left:auto;flex-wrap:nowrap">
+            <button class="segbtn is-on" data-v="checker" type="button" style="padding:3px 8px;font-size:12px">透明</button>
+            <button class="segbtn" data-v="white" type="button" style="padding:3px 8px;font-size:12px">白底</button>
+            <button class="segbtn" data-v="dark" type="button" style="padding:3px 8px;font-size:12px">深色</button>
+          </div>
+        </div>
+        <div class="results v-checker" id="results"><div class="empty" style="grid-column:1/-1">上傳組圖後顯示切好的單張</div></div>
+        <label class="lbl">四周留白</label>
+        <div class="seg" id="padSeg">
+          <button class="segbtn" data-v="0" type="button">0</button>
+          <button class="segbtn is-on" data-v="10" type="button">10 px</button>
+          <button class="segbtn" data-v="30" type="button">30 px</button>
+        </div>
+        <div class="hint" style="margin-top:6px">裁掉四周透明空白、保留原始解析度，再加上少量留白。</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="num">5</span>下載</div>
+        <label class="lbl" for="zipName" style="margin-top:0">ZIP 檔名</label>
+        <input id="zipName" class="input" value="簡報主角"/>
+        <button class="btn primary block" id="btnZip" type="button" style="margin-top:10px;padding:13px" disabled>⬇ 下載 ZIP</button>
+        <div class="hint" id="zipHint" style="margin-top:6px"></div>
+      </div>
+    </div>
+  </div>
+  <footer><span id="yearTxt"></span> Slide Character Tool【Zoego】</footer>
+</section>
+</main>
+
+<div class="toast" id="toast"></div>
+<div class="loading" id="loading">處理中…</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1800)}
+const busy=on=>$('loading').classList.toggle('show',on);
+const tick=()=>new Promise(r=>setTimeout(r,20));
+function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function segSet(box,v){[...box.querySelectorAll('.segbtn')].forEach(b=>b.classList.toggle('is-on',b.dataset.v===String(v)))}
+function segBind(box,fn){box.addEventListener('click',e=>{const b=e.target.closest('.segbtn');if(!b)return;segSet(box,b.dataset.v);fn(b.dataset.v)})}
+
+/* ══════════ 共用資料 ══════════ */
+// 版面：r＝列數、c＝欄數；gpt／ge＝各工具建議比例
+const LAYOUTS={
+  '2x2':{r:2,c:2,label:'4 格・2×2',sub:'直式 2:3（推薦）',gpt:'直式 2:3（約 1024×1536）',ge:'直式 2:3',order:'依序為左上、右上、左下、右下'},
+  '1x4':{r:1,c:4,label:'4 格・1×4',sub:'橫式一排',gpt:'橫式 3:2（約 1536×1024）',ge:'橫式 16:9',order:'由左到右'},
+  '2x3':{r:2,c:3,label:'6 格・2×3',sub:'橫式兩排',gpt:'橫式 3:2（約 1536×1024）',ge:'橫式 3:2',order:'先上排由左到右，再下排由左到右'}
+};
+const DEF_ACTS={
+  4:[['開場','燦爛微笑，一手揮手打招呼'],['說明','自信微笑，一手指向右側，像在介紹投影片內容'],['提問','歪頭思考，一手托著下巴，頭上有一個問號'],['總結','開心眨眼，比讚']],
+  6:[['開場','燦爛微笑，一手揮手打招呼'],['說明','自信微笑，一手指向右側，像在介紹投影片內容'],['提問','歪頭思考，一手托著下巴，頭上有一個問號'],['提醒','表情認真，豎起食指，頭旁有一個驚嘆號'],['鼓勵','充滿活力，雙手握拳做加油動作'],['總結','開心眨眼，比讚']]
+};
+// 畫風：可在 ./img_ppt/{id}.png 放範例圖，沒有圖時顯示色票
+const STYLES=[
+  // 名稱與「資訊圖 Prompt 生成器」一致，讓角色與投影片畫風對得上；tag 標示可搭配的資訊圖風格
+  {id:'flat',name:'極簡向量插畫',desc:'色塊乾淨、幾乎無陰影，商務簡報百搭',tag:'搭：極簡向量／數據儀表板／玻璃質感',sw:['#2A3F6F','#F2A541','#5BC0BE','#F4F6FA'],
+   prompt:'極簡扁平向量插畫，色塊乾淨、幾乎無漸層與陰影，線條簡潔，色彩明亮'},
+  {id:'doodle',name:'手繪感筆記',desc:'黑色手繪線條＋少量重點色',tag:'搭：手繪感筆記／白板板書',sw:['#222222','#F7C548','#FFFFFF','#E0E0E0'],
+   prompt:'手繪感筆記插畫，黑色流暢手繪線條搭配少量重點色塊，像筆記本或白板上的講解插圖'},
+  {id:'clay',name:'3D 黏土質感',desc:'圓潤立體、手捏黏土材質',tag:'搭：3D 黏土／積木／等距視角',sw:['#E9A178','#F6D7A7','#7FB3D5','#C8E6C9'],
+   prompt:'3D 黏土質感角色，圓潤立體、可見手捏黏土紋理，柔和棚拍打光'},
+  {id:'blindbox',name:'盲盒公仔風格',desc:'光滑塑膠質感、大頭小身體',tag:'搭：盲盒公仔／3D 系列',sw:['#6C8EF5','#FFC8DD','#FFD6A5','#EDEFFF'],
+   prompt:'3D 盲盒公仔風格，光滑塑膠材質、大頭小身體（頭身比約 1:1.5），柔和光影，原創造型'},
+  {id:'editorial',name:'社論雜誌插畫感',desc:'比例接近真人、配色沉穩專業',tag:'搭：社論雜誌／專業科學繪圖',sw:['#1F3A5F','#4A6FA5','#C9A66B','#E5E9F0'],
+   prompt:'社論雜誌插畫風格，比例接近真人，造型俐落、配色沉穩，給人專業可信的感覺'},
+  {id:'anime',name:'日系動漫風格',desc:'賽璐璐上色、線條俐落有活力',tag:'搭：日系動漫',sw:['#3A86FF','#FF6B6B','#FFD166','#F1F5FF'],
+   prompt:'日系動漫風格，賽璐璐上色、線條俐落、表情生動有活力'},
+  {id:'fresh',name:'日系清新風格',desc:'低飽和柔和色、留白多、氣質溫和',tag:'搭：日系清新',sw:['#A8C5B5','#F3E3D3','#B8C9E1','#FBF8F3'],
+   prompt:'日系清新插畫，柔和低飽和色彩、細緻淡雅的線條，氣質溫和'},
+  {id:'chibi',name:'Q 版可愛',desc:'大頭大眼、表情豐富，親和力最高',tag:'百搭：任何簡報風格',sw:['#FFB5A7','#FCD5CE','#A2D2FF','#FFF1E6'],
+   prompt:'Q 版可愛插畫，頭身比約 1:2，大眼睛、表情豐富，線條乾淨、色彩明亮'}
+];
+const S={tool:'gpt',src:'text',style:'flat',layout:'2x2',frame:'full',
+  acts:{4:DEF_ACTS[4].map(a=>[...a]),6:DEF_ACTS[6].map(a=>[...a])}};
+const count=()=>LAYOUTS[S.layout].r*LAYOUTS[S.layout].c;
+const curActs=()=>S.acts[count()];
+
+/* ══════════ 分頁 ══════════ */
+const TOP_SUB=['設定條件 → 產生 Prompt → 貼到 ChatGPT / Gemini 生圖','上傳組圖 → 自動對位 → 裁掉空白 → 下載 ZIP'];
+function goTab(i){
+  $('stepTag').textContent='步驟 '+(i+1);$('topSub').textContent=TOP_SUB[i];
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',+b.dataset.tab===i));
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',+p.dataset.page===i));
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(i===1){renderResults();requestAnimationFrame(draw)}
+}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)goTab(+b.dataset.tab)};
+document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>goTab(+b.dataset.goto));
+
+/* ══════════ ① Prompt 生成 ══════════ */
+// 畫風卡
+$('styleGrid').innerHTML=STYLES.map(s=>`
+  <button class="style-card${s.id===S.style?' is-on':''}" type="button" data-id="${s.id}">
+    <div class="style-thumb">${s.sw.map(c=>`<i style="background:${c}"></i>`).join('')}
+      <img src="./img_ppt/${s.id}.png" alt="" onerror="this.remove()"/></div>
+    <div><div class="style-name">${s.name}</div><div class="style-desc">${s.desc}</div><span class="style-tag">${s.tag}</span></div>
+  </button>`).join('');
+$('styleGrid').onclick=e=>{const b=e.target.closest('.style-card');if(!b)return;S.style=b.dataset.id;
+  document.querySelectorAll('.style-card').forEach(x=>x.classList.toggle('is-on',x===b));update()};
+
+// 版面按鈕（兩個分頁共用）
+['layoutSeg','layoutSeg2'].forEach(id=>{
+  $(id).innerHTML=Object.entries(LAYOUTS).map(([k,L])=>`<button class="segbtn${k===S.layout?' is-on':''}" data-v="${k}" type="button">${L.label}<small>${L.sub}</small></button>`).join('');
+  segBind($(id),v=>setLayout(v));
+});
+function setLayout(v){
+  S.layout=v;segSet($('layoutSeg'),v);segSet($('layoutSeg2'),v);
+  renderActs();update();
+  if(C.img){initGrid(true);process()}else renderResults();
+}
+
+// 動作清單
+function renderActs(){
+  $('acts').innerHTML=curActs().map((a,i)=>`
+    <div class="act"><span class="no">${i+1}</span>
+      <input class="input" data-i="${i}" data-k="0" value="${esc(a[0])}" placeholder="名稱"/>
+      <input class="input" data-i="${i}" data-k="1" value="${esc(a[1])}" placeholder="表情與動作"/></div>`).join('');
+}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
+$('acts').addEventListener('input',e=>{const t=e.target;if(t.dataset.i==null)return;
+  curActs()[+t.dataset.i][+t.dataset.k]=t.value;update();if(+t.dataset.k===0)syncNames()});
+$('btnActReset').onclick=()=>{S.acts[count()]=DEF_ACTS[count()].map(a=>[...a]);renderActs();update();syncNames();toast('已還原預設動作')};
+
+segBind($('toolSeg'),v=>{S.tool=v;update()});
+segBind($('srcSeg'),v=>{S.src=v;$('refBox').hidden=v!=='ref';update()});
+segBind($('frameSeg'),v=>{S.frame=v;update()});
+['role','look','color'].forEach(id=>$(id).addEventListener('input',update));
+['keepStyle','outline'].forEach(id=>$(id).addEventListener('change',update));
+
+function buildPrompt(){
+  const L=LAYOUTS[S.layout],n=count(),acts=curActs(),st=STYLES.find(s=>s.id===S.style);
+  const gpt=S.tool==='gpt',ref=S.src==='ref',keep=ref&&$('keepStyle').checked;
+  const role=$('role').value.trim(),look=$('look').value.trim(),color=$('color').value.trim();
+  let t=`請生成「一張」圖片：簡報用的主角角色組圖${gpt?'，輸出透明背景的 PNG 檔':''}。\n\n# 角色設定\n`;
+  if(ref){
+    t+=`- 請以我上傳圖片中的角色為主角，保留髮型、五官、服裝與配色等主要特徵\n`;
+    if(role||look)t+=`- 角色身分：${role?`【${role}】`:''}${role&&look?'，':''}${look?`【${look}】`:''}\n`;
+  }else{
+    t+=`- 角色：【${role||'親切的簡報講者'}】${look?`，【${look}】`:''}\n`;
+  }
+  t+=keep?`- 畫風：沿用參考圖原本的畫風\n`:`- 畫風：【${st.name}】，${st.prompt}\n`;
+  if(color)t+=`- 主色調：${color}，與簡報配色協調\n`;
+  t+=`- ${n} 格是「同一個角色」：髮型、五官、服裝、配色完全一致\n\n# 版面\n`;
+  t+=`- ${gpt?L.gpt:L.ge}，${L.r} 列 × ${L.c} 欄，共 ${n} 格，每格大小相同\n`;
+  t+=`- 每格只有一個${S.frame==='full'?'全身':'半身（胸部以上）'}角色，置中，四周保留空白方便裁切，角色不可跨格或互相重疊\n`;
+  t+=gpt?`- 背景完全透明：不要白底、格線、邊框、地面陰影或任何背景物件\n`
+        :`- 背景為純綠色（#00FF00）單色：不要漸層、格線、邊框、地面陰影或任何背景物件；角色身上避免使用綠色\n`;
+  if($('outline').checked)t+=`- 角色外圍加一圈細白邊，放在深色投影片上也看得清楚\n`;
+  t+=`\n# ${n} 個表情與動作（${L.order}）\n`;
+  acts.forEach((a,i)=>t+=`${i+1}. ${a[0]||'動作'+(i+1)}：${a[1]}\n`);
+  t+=`\n# 限制\n- 圖片中不要出現任何文字、對話框、標誌（Logo）\n- 不要模仿任何現有的卡通或動漫角色`;
+  return t;
+}
+function update(){
+  const p=buildPrompt();$('outPrompt').value=p;$('charCount').textContent=p.length+' 字';
+  $('styleGrid').classList.toggle('disabled',S.src==='ref'&&$('keepStyle').checked);
+  $('lookLbl').textContent=S.src==='ref'?'外觀補充（選填，參考圖看不出的細節）':'外觀描述（髮型、服裝、配件）';
+  $('srcHint').textContent=S.src==='ref'?'有參考圖時，角色身分與外觀可留空。':'未填角色身分時，預設為「親切的簡報講者」。';
+  const tool=S.tool==='gpt'?'ChatGPT':'Gemini';
+  $('flow').innerHTML=[
+    S.src==='ref'?`開啟 ${tool}，<b>先上傳角色參考圖</b>`:`開啟 ${tool} 新對話`,
+    '複製右側 Prompt 貼上送出',
+    S.tool==='gpt'?'下載生成的 PNG（保持透明背景）':'下載生成的圖片（綠幕背景）',
+    `到「② 切圖下載」上傳 → 自動對位${S.tool==='ge'?'、去背':''} → 下載 ZIP`,
+    '在 PowerPoint 用「插入 → 圖片」放進投影片'
+  ].map(s=>`<li><span>${s}</span></li>`).join('');
+}
+$('btnCopy').onclick=async()=>{const v=$('outPrompt').value;
+  try{await navigator.clipboard.writeText(v)}catch(e){const t=document.createElement('textarea');t.value=v;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()}
+  toast('已複製 Prompt')};
+
+/* ══════════ ② 切圖 ══════════ */
+const C={img:null,W:0,H:0,data:null,cells:[],mode:'global',sel:null,trans:true,bg:[0,255,0],out:[],pad:10};
+const RC=()=>[LAYOUTS[S.layout].r,LAYOUTS[S.layout].c];
+
+// 上傳：點選／拖曳／貼上
+function loadFile(f){
+  if(!f||!f.type.startsWith('image/'))return;
+  const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{
+    C.img=img;C.W=img.naturalWidth;C.H=img.naturalHeight;C.data=null;
+    $('upEmpty').innerHTML=`<div class="ico">✅</div><div><b>${esc(f.name||'貼上的圖片')}</b></div><div class="hint">點這裡可更換圖片</div>`;
+    $('imgInfo').textContent=`${C.W}×${C.H}px`;$('cvEmpty').style.display='none';
+    detectTrans();initGrid(true);process();toast('已載入組圖並自動對位');
+  };img.src=url;
+}
+$('fileIn').onchange=e=>{loadFile(e.target.files[0]);e.target.value=''};
+const uz=$('upZone');
+['dragenter','dragover'].forEach(ev=>uz.addEventListener(ev,e=>{e.preventDefault();uz.classList.add('drag')}));
+['dragleave','drop'].forEach(ev=>uz.addEventListener(ev,e=>{e.preventDefault();uz.classList.remove('drag')}));
+uz.addEventListener('drop',e=>loadFile(e.dataTransfer.files[0]));
+document.addEventListener('paste',e=>{
+  const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));
+  if(it){goTab(1);loadFile(it.getAsFile())}
+});
+
+function getData(){
+  if(!C.data){const c=mk(C.W,C.H),g=c.getContext('2d');g.drawImage(C.img,0,0);C.data=g.getImageData(0,0,C.W,C.H).data}
+  return C.data;
+}
+
+// 透明背景偵測：透明像素超過 10% 視為透明圖，否則自動偵測背景色
+function detectTrans(){
+  const d=getData(),N=C.W*C.H,step=Math.max(1,Math.floor(N/40000));let t=0,n=0;
+  for(let i=0;i<N;i+=step){n++;if(d[i*4+3]<20)t++}
+  C.trans=t/n>0.1;
+  $('bgCard').hidden=C.trans;
+  $('bgInfo').textContent=C.trans?'透明背景・免去背':'非透明背景・自動去背';
+  if(!C.trans)detectBg();
+}
+function detectBg(){
+  const d=getData(),w=C.W,h=C.H,sz=Math.max(4,Math.round(Math.min(w,h)*0.04)),m=new Map();
+  for(const[ox,oy]of[[0,0],[w-sz,0],[0,h-sz],[w-sz,h-sz]])
+    for(let y=oy;y<oy+sz;y++)for(let x=ox;x<ox+sz;x++){
+      const i=(y*w+x)*4,key=(d[i]>>4)<<8|(d[i+1]>>4)<<4|(d[i+2]>>4);
+      const v=m.get(key)||{n:0,r:0,g:0,b:0};v.n++;v.r+=d[i];v.g+=d[i+1];v.b+=d[i+2];m.set(key,v)}
+  let best=null;m.forEach(v=>{if(!best||v.n>best.n)best=v});
+  setBg([best.r/best.n|0,best.g/best.n|0,best.b/best.n|0]);
+}
+function setBg(rgb){C.bg=rgb;const s=`rgb(${rgb.join(',')})`;$('bgSwatch').style.background=s;$('bgTxt').textContent=s}
+$('btnDetect').onclick=()=>{detectBg();process();toast('已重新偵測背景色')};
+const bgDist=(d,j)=>{const dr=d[j]-C.bg[0],dg=d[j+1]-C.bg[1],db=d[j+2]-C.bg[2];return Math.sqrt(dr*dr*.3+dg*dg*.59+db*db*.11)};
+
+/* ── 格線 ── */
+function initGrid(auto){
+  const[R,Cc]=RC(),cw=C.W/Cc,ch=C.H/R;C.cells=[];C.sel=null;
+  for(let r=0;r<R;r++){C.cells[r]=[];for(let c=0;c<Cc;c++)C.cells[r][c]={x0:c*cw,y0:r*ch,x1:(c+1)*cw,y1:(r+1)*ch}}
+  if(auto)autoAlign();
+  draw();
+}
+const vLine=i=>{const[R,Cc]=RC();let s=0;for(let r=0;r<R;r++)s+=i<Cc?C.cells[r][i].x0:C.cells[r][Cc-1].x1;return s/R};
+const hLine=i=>{const[R,Cc]=RC();let s=0;for(let c=0;c<Cc;c++)s+=i<R?C.cells[i][c].y0:C.cells[R-1][c].y1;return s/Cc};
+function setV(i,v){const[R,Cc]=RC();for(let r=0;r<R;r++){if(i<Cc)C.cells[r][i].x0=v;if(i>0)C.cells[r][i-1].x1=v}}
+function setH(i,v){const[R,Cc]=RC();for(let c=0;c<Cc;c++){if(i<R)C.cells[i][c].y0=v;if(i>0)C.cells[i-1][c].y1=v}}
+
+// 自動對位：在預期格線附近，找「角色像素最少」的位置當切割線（每一列各自找直線）
+function autoAlign(){
+  const[R,Cc]=RC(),W=C.W,H=C.H,d=getData(),fg=new Uint8Array(W*H),thr=+$('thr').value;
+  for(let i=0;i<W*H;i++)fg[i]=C.trans?(d[i*4+3]>20?1:0):(bgDist(d,i*4)>thr?1:0);
+  const rowCnt=new Uint32Array(H);
+  for(let y=0;y<H;y++){let s=0;for(let x=0;x<W;x++)s+=fg[y*W+x];rowCnt[y]=s}
+  for(let i=1;i<R;i++)setH(i,bestCut(rowCnt,i*H/R,H/R*.3));
+  for(let r=0;r<R;r++){
+    const y0=Math.round(C.cells[r][0].y0),y1=Math.round(C.cells[r][0].y1),colCnt=new Uint32Array(W);
+    for(let y=y0;y<y1;y++)for(let x=0;x<W;x++)colCnt[x]+=fg[y*W+x];
+    for(let i=1;i<Cc;i++){const x=bestCut(colCnt,i*W/Cc,W/Cc*.3);C.cells[r][i-1].x1=x;C.cells[r][i].x0=x}
+  }
+}
+function bestCut(arr,exp,rad){
+  const lo=Math.max(1,Math.round(exp-rad)),hi=Math.min(arr.length-2,Math.round(exp+rad));
+  let mn=Infinity;for(let k=lo;k<=hi;k++)if(arr[k]<mn)mn=arr[k];
+  const tol=mn+2;let best=exp,bd=Infinity,k=lo;
+  while(k<=hi){if(arr[k]<=tol){const s=k;while(k<=hi&&arr[k]<=tol)k++;const c=(s+k-1)/2,dd=Math.abs(c-exp);if(dd<bd){bd=dd;best=c}}else k++}
+  return best;
+}
+$('btnAuto').onclick=()=>{if(!C.img)return toast('請先上傳圖片');initGrid(true);process();toast('已自動對位')};
+$('btnReset').onclick=()=>{if(!C.img)return;initGrid(false);process();toast('已平均分割')};
+
+/* ── 模式 ── */
+const MODE_HINT={global:'拖曳任一條格線（圓點），整欄／整列一起移動。',cell:'先點選要微調的格子，再拖曳出現的 4 個紅點；相鄰格會同步移動。'};
+segBind($('modeSeg'),v=>{C.mode=v;C.sel=null;$('modeHint').textContent=MODE_HINT[v];draw()});
+$('modeHint').textContent=MODE_HINT.global;
+
+/* ── 畫布 ── */
+const cv=$('dispCv'),ctx=cv.getContext('2d');let scale=1;
+function draw(){
+  if(!C.img||!cv.offsetParent)return;
+  const[R,Cc]=RC(),wrapW=$('cvWrap').clientWidth-16,maxH=window.innerHeight*0.62;
+  scale=Math.min(wrapW/C.W,maxH/C.H);
+  const cssW=C.W*scale,cssH=C.H*scale,dpr=window.devicePixelRatio||1;
+  cv.style.width=cssW+'px';cv.style.height=cssH+'px';cv.width=cssW*dpr;cv.height=cssH*dpr;
+  ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);ctx.drawImage(C.img,0,0);
+  const lw=1.5/scale,Rd=9/scale,acts=curActs();
+  for(let r=0;r<R;r++)for(let c=0;c<Cc;c++){
+    const k=C.cells[r][c],idx=r*Cc+c,label=`${idx+1} ${acts[idx]?.[0]||''}`;
+    ctx.strokeStyle='rgba(42,63,111,.95)';ctx.lineWidth=lw;ctx.strokeRect(k.x0,k.y0,k.x1-k.x0,k.y1-k.y0);
+    ctx.font=`bold ${12/scale}px "Noto Sans TC",sans-serif`;const tw=ctx.measureText(label).width;
+    ctx.fillStyle='rgba(42,63,111,.85)';ctx.fillRect(k.x0+3/scale,k.y0+3/scale,tw+10/scale,18/scale);
+    ctx.fillStyle='#fff';ctx.fillText(label,k.x0+8/scale,k.y0+16/scale);
+  }
+  const dot=(x,y,col)=>{ctx.beginPath();ctx.arc(x,y,Rd,0,7);ctx.fillStyle=col;ctx.fill();ctx.lineWidth=2.5/scale;ctx.strokeStyle='#fff';ctx.stroke()};
+  if(C.mode==='global'){
+    for(let i=1;i<Cc;i++)dot(vLine(i),C.H/2,'#E8743B');
+    for(let i=1;i<R;i++)dot(C.W/2,hLine(i),'#E8743B');
+    for(let i of[0,Cc])dot(vLine(i),C.H/2,'#2A3F6F');
+    for(let i of[0,R])dot(C.W/2,hLine(i),'#2A3F6F');
+  }else if(C.sel){
+    const k=C.cells[C.sel[0]][C.sel[1]];
+    ctx.fillStyle='rgba(169,20,45,.15)';ctx.fillRect(k.x0,k.y0,k.x1-k.x0,k.y1-k.y0);
+    ctx.strokeStyle='#a9142d';ctx.lineWidth=3/scale;ctx.strokeRect(k.x0,k.y0,k.x1-k.x0,k.y1-k.y0);
+    const mx=(k.x0+k.x1)/2,my=(k.y0+k.y1)/2;
+    dot(k.x0,my,'#a9142d');dot(k.x1,my,'#a9142d');dot(mx,k.y0,'#a9142d');dot(mx,k.y1,'#a9142d');
+  }
+}
+window.addEventListener('resize',()=>requestAnimationFrame(draw));
+
+function pt(e){const b=cv.getBoundingClientRect();return[(e.clientX-b.left)/scale,(e.clientY-b.top)/scale]}
+let drag=null,downPt=null;const MIN=8;
+cv.addEventListener('pointerdown',e=>{
+  if(!C.img)return;const[R,Cc]=RC(),[x,y]=pt(e);downPt=[x,y];const tol=24/scale;drag=null;
+  if(C.mode==='global'){
+    let best=tol;
+    for(let i=0;i<=Cc;i++){const dv=Math.abs(x-vLine(i));if(dv<best){best=dv;drag={t:'v',i}}}
+    for(let i=0;i<=R;i++){const dh=Math.abs(y-hLine(i));if(dh<best){best=dh;drag={t:'h',i}}}
+  }else if(C.sel){
+    const k=C.cells[C.sel[0]][C.sel[1]],mx=(k.x0+k.x1)/2,my=(k.y0+k.y1)/2;let best=tol*1.3;
+    [['x0',k.x0,my],['x1',k.x1,my],['y0',mx,k.y0],['y1',mx,k.y1]].forEach(([ed,hx,hy])=>{const dd=Math.hypot(x-hx,y-hy);if(dd<best){best=dd;drag={t:'e',ed}}});
+  }
+  if(drag)cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drag)return;const[R,Cc]=RC(),[x,y]=pt(e);
+  if(drag.t==='v'){const i=drag.i,lo=i>0?vLine(i-1)+MIN:0,hi=i<Cc?vLine(i+1)-MIN:C.W;setV(i,Math.max(lo,Math.min(hi,x)))}
+  else if(drag.t==='h'){const i=drag.i,lo=i>0?hLine(i-1)+MIN:0,hi=i<R?hLine(i+1)-MIN:C.H;setH(i,Math.max(lo,Math.min(hi,y)))}
+  else{
+    const[r,c]=C.sel,k=C.cells[r][c],ed=drag.ed;
+    if(ed==='x0'){const v=Math.max(c>0?C.cells[r][c-1].x0+MIN:0,Math.min(k.x1-MIN,x));k.x0=v;if(c>0)C.cells[r][c-1].x1=v}
+    if(ed==='x1'){const v=Math.min(c<Cc-1?C.cells[r][c+1].x1-MIN:C.W,Math.max(k.x0+MIN,x));k.x1=v;if(c<Cc-1)C.cells[r][c+1].x0=v}
+    if(ed==='y0'){const v=Math.max(r>0?C.cells[r-1][c].y0+MIN:0,Math.min(k.y1-MIN,y));k.y0=v;if(r>0)C.cells[r-1][c].y1=v}
+    if(ed==='y1'){const v=Math.min(r<R-1?C.cells[r+1][c].y1-MIN:C.H,Math.max(k.y0+MIN,y));k.y1=v;if(r<R-1)C.cells[r+1][c].y0=v}
+  }
+  draw();
+});
+cv.addEventListener('pointerup',e=>{
+  const[R,Cc]=RC(),[x,y]=pt(e),moved=!!drag;
+  if(!drag&&C.mode==='cell'&&downPt&&Math.hypot(x-downPt[0],y-downPt[1])<10/scale){
+    for(let r=0;r<R;r++)for(let c=0;c<Cc;c++){const k=C.cells[r][c];if(x>=k.x0&&x<k.x1&&y>=k.y0&&y<k.y1)C.sel=[r,c]}
+    draw();
+  }
+  drag=null;downPt=null;if(moved)processLater();
+});
+
+/* ── 去背（非透明圖才用）：從四邊往內找與背景色相近的像素 ── */
+function removeBg(src){
+  const w=src.width,h=src.height,out=mk(w,h),o=out.getContext('2d');o.drawImage(src,0,0);
+  if(C.trans||!$('bgOn').checked)return out;
+  const im=o.getImageData(0,0,w,h),d=im.data,N=w*h,thr=+$('thr').value,soft=8,lim=thr+soft;
+  const dist=new Float32Array(N);for(let i=0;i<N;i++)dist[i]=bgDist(d,i*4);
+  const cand=new Uint8Array(N);
+  if($('hollow').checked){for(let i=0;i<N;i++)if(dist[i]<lim)cand[i]=1}
+  else{
+    const q=new Int32Array(N);let qh=0,qt=0;
+    const push=i=>{if(!cand[i]&&dist[i]<lim){cand[i]=1;q[qt++]=i}};
+    for(let x=0;x<w;x++){push(x);push((h-1)*w+x)}
+    for(let y=0;y<h;y++){push(y*w);push(y*w+w-1)}
+    while(qh<qt){const i=q[qh++],x=i%w,y=(i/w)|0;if(x>0)push(i-1);if(x<w-1)push(i+1);if(y>0)push(i-w);if(y<h-1)push(i+w)}
+  }
+  const mx=Math.max(...C.bg),dom=C.bg.indexOf(mx),spill=$('spill').checked;
+  for(let i=0;i<N;i++){
+    const j=i*4;let al=255;
+    if(cand[i])al=dist[i]<thr?0:Math.round((dist[i]-thr)/soft*255);
+    d[j+3]=al;if(!al)continue;
+    if(al<255){const f=al/255;for(let ch=0;ch<3;ch++)d[j+ch]=Math.max(0,Math.min(255,(d[j+ch]-C.bg[ch]*(1-f))/f))}
+    if(spill&&(al<255||dist[i]<thr*2.5)){const o1=(dom+1)%3,o2=(dom+2)%3,cap=Math.max(d[j+o1],d[j+o2]);if(d[j+dom]>cap)d[j+dom]=cap}
+  }
+  o.putImageData(im,0,0);return out;
+}
+// 裁掉四周透明空白
+function trim(c){
+  const w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data;
+  let x0=w,y0=h,x1=-1,y1=-1;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<0)return c;const t=mk(x1-x0+1,y1-y0+1);t.getContext('2d').drawImage(c,-x0,-y0);return t;
+}
+function addPad(t){const p=C.pad;if(!p)return t;const o=mk(t.width+p*2,t.height+p*2);o.getContext('2d').drawImage(t,p,p);return o}
+
+let pTimer;
+function processLater(){clearTimeout(pTimer);pTimer=setTimeout(process,200)}
+async function process(){
+  if(!C.img)return;busy(true);await tick();
+  const[R,Cc]=RC();C.out=[];
+  for(let r=0;r<R;r++)for(let c=0;c<Cc;c++){
+    const k=C.cells[r][c],x=Math.round(k.x0),y=Math.round(k.y0),w=Math.max(1,Math.round(k.x1)-x),h=Math.max(1,Math.round(k.y1)-y);
+    const s=mk(w,h);s.getContext('2d').drawImage(C.img,x,y,w,h,0,0,w,h);
+    C.out.push(addPad(trim(removeBg(s))));await tick();
+  }
+  busy(false);renderResults();
+}
+
+/* ── 結果與命名 ── */
+const clean=s=>String(s).replace(/[\\/:*?"<>|]/g,'').trim();
+const fname=i=>`${i+1}-${clean(curActs()[i]?.[0])||'角色'+(i+1)}.png`;
+function renderResults(){
+  const box=$('results');
+  if(!C.out.length){box.innerHTML='<div class="empty" style="grid-column:1/-1">上傳組圖後顯示切好的單張</div>';$('btnZip').disabled=true;$('zipHint').textContent='';return}
+  box.innerHTML='';
+  C.out.forEach((o,i)=>{
+    const el=document.createElement('div');el.className='res';
+    el.innerHTML=`<div class="res-img"></div><div class="res-ft">
+      <div class="res-name"><b>${i+1}-</b><input value="${esc(curActs()[i]?.[0]||'')}" data-i="${i}" placeholder="名稱"/><span class="hint">.png</span></div>
+      <div class="res-meta"><span>${o.width}×${o.height}</span><button type="button" data-dl="${i}">⬇ 單張</button></div></div>`;
+    el.querySelector('.res-img').appendChild(o);box.appendChild(el);
+  });
+  $('btnZip').disabled=false;
+  $('zipHint').textContent='內容：'+C.out.map((_,i)=>fname(i)).join('、');
+}
+$('results').addEventListener('input',e=>{const t=e.target;if(t.dataset.i==null)return;
+  curActs()[+t.dataset.i][0]=t.value;renderActs();update();draw();
+  $('zipHint').textContent='內容：'+C.out.map((_,i)=>fname(i)).join('、')});
+$('results').addEventListener('click',async e=>{const b=e.target.closest('[data-dl]');if(!b)return;
+  const i=+b.dataset.dl;saveBlob(await toBlob(C.out[i]),fname(i))});
+function syncNames(){if(C.out.length)renderResults();draw()}
+
+segBind($('viewSeg'),v=>{$('results').className='results v-'+v});
+segBind($('padSeg'),v=>{C.pad=+v;process()});
+$('thr').addEventListener('input',()=>{$('thrV').textContent=$('thr').value});
+$('thr').addEventListener('change',processLater);
+['bgOn','spill','hollow'].forEach(id=>$(id).addEventListener('change',()=>{$('bgOpts').style.display=$('bgOn').checked?'':'none';processLater()}));
+
+/* ── 下載 ── */
+const toBlob=c=>new Promise(r=>c.toBlob(r,'image/png'));
+function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+$('btnZip').onclick=async()=>{
+  if(!C.out.length)return;busy(true);await tick();
+  const zip=new JSZip();
+  for(let i=0;i<C.out.length;i++)zip.file(fname(i),await toBlob(C.out[i]));
+  const blob=await zip.generateAsync({type:'blob'});busy(false);
+  saveBlob(blob,(clean($('zipName').value)||'簡報主角')+'.zip');toast('ZIP 已產生');
+};
+
+/* ── 初始化 ── */
+goTab(0);
+$('yearTxt').textContent='© '+new Date().getFullYear();
+renderActs();update();
+})();
+</script>
+</body>
+</html>
